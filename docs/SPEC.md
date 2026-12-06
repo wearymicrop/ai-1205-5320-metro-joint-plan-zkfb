@@ -26,8 +26,19 @@
 | `LINE_MASK_MISMATCH` | 调度员线路位掩码与预案位掩码无交集 |
 | `DEPOT_SCOPE_MISMATCH` | 线路匹配但无共同管辖车辆段或控制中心 |
 | `LINE_OVERRIDE_EXPIRED` | 临时跨线授权已超过 `override_until_epoch` |
+| `JOINT_LINE_TEMPORARY_ONLY` | 联合预案中某线路仅能经由未到期的临时越权（`override_mask_int`）触达，永久授权不覆盖该线路位，不满足联合整体签发条件 |
+| `JOINT_SCOPE_INCOMPLETE` | 联合预案存在未补齐的授权缺口，且无法归入具体缺口类别时，合成层剥离该步骤所用的兜底码 |
 | `PLAN_BANNED` | 命中 `SUPERSEDED` / `REVOKED` / `DRAFT` 预案 |
 | `EPOCH_COLLISION` | 同系列预案有效纪元窗口重叠 |
 | `EPOCH_CAS_CONFLICT` | `expected_cas_generation` 与库内版本不一致 |
 | `BULLETIN_SPAN_DRIFT` | 公告原文 `[char_begin, char_finish)` 切片校验失败 |
 | `UNBACKED_DISPATCH_ACTION` | 处置指令未能在现行行动步骤中获得足够蕴含支持 |
+
+## 4. 联合预案（两线）签发证不变量
+
+- **整体签发前置（JOINT 全量）**：当 `joint_plan_codes` 显式声明两份及以上预案时，仅当每个 `plan_code` 的线路位与车辆段都被调度员**现行永久授权**（`line_mask_int` 与 `allowed_depots`）同时覆盖，处置单才置为 `JOINT_FULLY_SIGNED`。
+- **临时授权不得放行联合单**：`override_mask_int` 仅在 `query_epoch_sec < override_until_epoch` 时并入 `effective_line_mask` 用于检索候选，但**永不**计入联合整体签发；仅靠临时授权触达的线路记 `JOINT_LINE_TEMPORARY_ONLY` 缺口。
+- **半开区间到期重算**：到达或越过 `override_until_epoch` 后，临时位从 `effective_line_mask` 移除，权限摘要（`scope_digest`）失效并重算候选；缺口码随之从 `JOINT_LINE_TEMPORARY_ONLY` 迁移为 `LINE_OVERRIDE_EXPIRED` / `LINE_MASK_MISMATCH`。
+- **部分签发附缺口**：授权不全但本线（永久授权线路）行动步骤齐全并通过蕴含与原文跨度核验时，仅签发该可执行子集，状态 `PARTIAL_SIGNED_WITH_GAPS`，并在 `scope_gaps` 中附全部未授权线路/车辆段缺口；任何被剥离的步骤不得保留 `[plan_code#Sxx]` 引用。
+- **不足则整单阻断**：若不存在任何永久授权且核验通过的可执行子集，处置单置 `BLOCKED`，`verified_count = 0`。
+- **原时刻重放复现**：调度员完整凭证（含 `override_mask_int` / `override_until_epoch`）与 `joint_plan_codes` 一并写入 WAL；默认重放沿用原 `query_epoch_sec` 与持久化凭证，复现当时的有效作用域与缺口。即便本线子集状态/计数不变，缺口码集合变化也通过 `EpochReplayComparison.scope_drift` 单独标记。

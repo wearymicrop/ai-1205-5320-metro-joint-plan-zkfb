@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from ..line_scope_acl_gate.contracts import JointScopeVerdict
 from ..playbook_dual_fetch.contracts import PlaybookFetchResult, RankedStepHit
 from .contracts import (
     CitedActionStep,
@@ -56,8 +57,19 @@ def synthesize_dispatch_order(
     min_entailment: float = 0.45,
     min_confidence: float = 0.05,
     out_of_scope_steps: list[dict[str, object]] | None = None,
+    joint_scope_verdict: JointScopeVerdict | None = None,
 ) -> DispatchOrderSheet:
-    """Ground proposed actions strictly to retrieved in-force steps or emit structured rejections."""
+    """Ground proposed actions strictly to retrieved in-force steps or emit structured rejections.
+
+    When ``joint_scope_verdict`` spans more than one plan (a two-line joint playbook), the
+    order-level authorization gate below enforces:
+
+    * full sign-off only when every plan's line AND depot are covered by a current permanent
+      authorization (a single-line temporary override never releases the joint order);
+    * partial sign-off of the fully-authorized own-line subset with an attached gap list when
+      at least one such executable step survives;
+    * whole-order blocking when no fully-authorized executable subset remains.
+    """
     if not requests:
         return DispatchOrderSheet(
             disposition_status="REJECTED_EMPTY_ACTIONS",
@@ -72,6 +84,7 @@ def synthesize_dispatch_order(
                     explanation="Dispatch order cannot be synthesized with zero action items.",
                 ),
             ),
+            scope_verdict=joint_scope_verdict,
         )
 
     bulletins = bulletins_by_epoch or {}
@@ -159,7 +172,12 @@ def synthesize_dispatch_order(
             )
         )
 
-    status = "APPROVED_GROUNDED" if not rejected else ("PARTIAL_REJECTED" if cited else "BLOCKED")
+    cited, rejected, scope_gap_dicts, signed_plans, status = _apply_joint_signoff_gate(
+        cited=cited,
+        rejected=rejected,
+        joint_scope_verdict=joint_scope_verdict,
+    )
+
     return DispatchOrderSheet(
         disposition_status=status,
         authorized_line_mask=authorized_line_mask,
@@ -167,4 +185,72 @@ def synthesize_dispatch_order(
         rejected_count=len(rejected),
         cited_actions=tuple(cited),
         rejected_actions=tuple(rejected),
+        scope_verdict=joint_scope_verdict,
+        scope_gaps=tuple(scope_gap_dicts),
+        gap_plan_codes=tuple(joint_scope_verdict.gap_plan_codes) if joint_scope_verdict else (),
+        signed_plan_codes=tuple(signed_plans),
     )
+
+
+def _apply_joint_signoff_gate(
+    cited: list[CitedActionStep],
+    rejected: list[RejectedActionItem],
+    joint_scope_verdict: JointScopeVerdict | None,
+) -> tuple[
+    list[CitedActionStep],
+    list[RejectedActionItem],
+    list[dict[str, object]],
+    list[str],
+    str,
+]:
+    """Apply order-level joint-plan authorization over the per-step grounding results."""
+    # Backward-compatible single-plan path: keep the original grounded/partial/blocked statuses.
+    if joint_scope_verdict is None or len(joint_scope_verdict.required_plan_codes) <= 1:
+        status = (
+            "APPROVED_GROUNDED"
+            if not rejected
+            else ("PARTIAL_REJECTED" if cited else "BLOCKED")
+        )
+        return cited, rejected, [], sorted({c.plan_code for c in cited}), status
+
+    gap_by_plan = {gap.plan_code: gap for gap in joint_scope_verdict.plan_gaps}
+    scope_gap_dicts = [gap.as_dict() for gap in joint_scope_verdict.plan_gaps]
+    granted_plans = set(joint_scope_verdict.granted_plan_codes)
+
+    # A temporary override may have let a step survive retrieval, but it can never be
+    # signed off as part of the joint order: strip those citations into structured rejections.
+    retained: list[CitedActionStep] = []
+    for step in cited:
+        if step.plan_code in granted_plans:
+            retained.append(step)
+            continue
+        gap = gap_by_plan.get(step.plan_code)
+        rejected.append(
+            RejectedActionItem(
+                item_idx=step.item_idx,
+                action_text=step.action_text,
+                rejection_code=gap.gap_code if gap is not None else "JOINT_SCOPE_INCOMPLETE",
+                explanation=(
+                    gap.explanation
+                    if gap is not None
+                    else f"Plan {step.plan_code} lacks current authorization for joint sign-off."
+                ),
+            )
+        )
+
+    signed_plans = sorted({step.plan_code for step in retained})
+
+    if joint_scope_verdict.fully_authorized:
+        # Both lines and depots currently authorized: release the whole joint order.
+        status = "JOINT_FULLY_SIGNED" if not rejected else "PARTIAL_REJECTED"
+        return retained, rejected, scope_gap_dicts, signed_plans, status
+
+    if retained:
+        # Authorization incomplete but the own-line executable subset is complete:
+        # sign only that subset and attach the outstanding authorization gaps.
+        status = "PARTIAL_SIGNED_WITH_GAPS"
+        return retained, rejected, scope_gap_dicts, signed_plans, status
+
+    # No fully-authorized executable subset survives: withhold the entire order.
+    status = "BLOCKED"
+    return retained, rejected, scope_gap_dicts, signed_plans, status

@@ -6,11 +6,15 @@ from .bitmask_gate import (
     LINE_BIT_TABLE,
     apply_prefilter_gate,
     evaluate_bitmask_and_depot,
+    evaluate_joint_scope,
+    requirements_from_plan_rows,
     resolve_scope_token,
 )
 from .contracts import (
     BitmaskScopeToken,
     DispatcherBadge,
+    JointScopeVerdict,
+    PlanScopeRequirement,
     ScopeCheckOutcome,
     ScopeGateReport,
 )
@@ -47,3 +51,14 @@ class LineScopeAclGateService:
         query_epoch_sec: int,
     ) -> tuple[list[dict[str, object]], ScopeGateReport]:
         return apply_prefilter_gate(badge, candidate_steps, query_epoch_sec)
+
+    def build_requirements(self, plan_rows: list[dict[str, object]]) -> tuple[PlanScopeRequirement, ...]:
+        return requirements_from_plan_rows(plan_rows)
+
+    def evaluate_joint_scope(
+        self,
+        badge: DispatcherBadge,
+        requirements: list[PlanScopeRequirement] | tuple[PlanScopeRequirement, ...],
+        query_epoch_sec: int,
+    ) -> JointScopeVerdict:
+        return evaluate_joint_scope(badge, requirements, query_epoch_sec)

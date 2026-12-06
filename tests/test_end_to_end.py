@@ -111,6 +111,46 @@ class TestEndToEndMetroOpsRag(unittest.TestCase):
         self.assertEqual(c_code, 409)
         self.assertEqual(err["code"], "EPOCH_CAS_CONFLICT")
 
+    def test_http_joint_plan_temporary_override_partial_signoff(self) -> None:
+        line1_action = (
+            "区间列车车载ATP失联超过30秒时，严禁擅自切除ATP，必须经OCC行调核实进路后"
+            "限速25km/h以RM模式运行至前方站清客。"
+        )
+        line2_action = (
+            "列车迫停隧道发生火警时，环调必须按乘客疏散逆风原则启动区间风机，迎面风速控制在2.0m/s以上。"
+        )
+        code, res = self._call_api(
+            "POST",
+            "/v1/dispatch/resolve",
+            {
+                "journal_uid": "JRN-JOINT-HTTP-1",
+                "incident_thread": "INC-JOINT-HTTP-1",
+                "turn_seq": 1,
+                "utterance": "1号线与2号线换乘故障联合处置如何下发？",
+                "query_utc": "2026-07-10T14:00:00Z",
+                "joint_plan_codes": ["EM-L1-CBTC", "EM-L2-VENT"],
+                "badge": {
+                    "dispatcher_badge": "DISP-L1-104",
+                    "role_title": "LINE1",
+                    "line_mask_int": 1,
+                    "allowed_depots": ["DEPOT_WEST", "DEPOT_EAST", "OCC_CENTRAL"],
+                    "override_mask_int": 2,
+                    "override_until_utc": "2026-07-10T15:00:00Z",
+                },
+                "proposed_actions": [
+                    {"item_idx": 1, "action_text": line1_action},
+                    {"item_idx": 2, "action_text": line2_action},
+                ],
+            },
+        )
+        self.assertEqual(code, 200)
+        sheet = res["order_sheet"]
+        self.assertEqual(sheet["disposition_status"], "PARTIAL_SIGNED_WITH_GAPS")
+        self.assertEqual(sheet["verified_count"], 1)
+        self.assertEqual(sheet["signed_plan_codes"], ["EM-L1-CBTC"])
+        self.assertEqual(sheet["gap_plan_codes"], ["EM-L2-VENT"])
+        self.assertEqual(sheet["scope_gaps"][0]["gap_code"], "JOINT_LINE_TEMPORARY_ONLY")
+
     def test_cli_demo_returns_grounded_turns(self) -> None:
         buf = io.StringIO()
         with redirect_stdout(buf):

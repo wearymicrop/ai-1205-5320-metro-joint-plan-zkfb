@@ -212,6 +212,7 @@ class MetroHttpRouter(BaseHTTPRequestHandler):
                         proposed_actions=actions,
                         prior_turns=prior,
                         limit=int(data.get("limit", 5)),
+                        joint_plan_codes=tuple(str(c) for c in data.get("joint_plan_codes", [])),
                     )
                 )
                 self._reply(HTTPStatus.OK, rec.as_dict())

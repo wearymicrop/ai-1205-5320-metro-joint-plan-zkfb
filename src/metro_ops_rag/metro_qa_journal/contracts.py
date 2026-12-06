@@ -23,6 +23,7 @@ class DispatchIncidentInput:
     proposed_actions: tuple[ProposedActionRequest, ...]
     prior_turns: tuple[ThreadUtterance, ...] = field(default_factory=tuple)
     limit: int = 5
+    joint_plan_codes: tuple[str, ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,9 @@ class EpochReplayComparison:
     current_verified_count: int
     rejection_codes: tuple[str, ...]
     replay_epoch_sec: int
+    prior_scope_gap_codes: tuple[str, ...] = field(default_factory=tuple)
+    current_scope_gap_codes: tuple[str, ...] = field(default_factory=tuple)
+    scope_drift: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -78,8 +82,11 @@ class EpochReplayComparison:
             "prior_status": self.prior_status,
             "current_status": self.current_status,
             "epoch_drift": self.epoch_drift,
+            "scope_drift": self.scope_drift,
             "prior_verified_count": self.prior_verified_count,
             "current_verified_count": self.current_verified_count,
             "rejection_codes": list(self.rejection_codes),
+            "prior_scope_gap_codes": list(self.prior_scope_gap_codes),
+            "current_scope_gap_codes": list(self.current_scope_gap_codes),
             "replay_epoch_sec": self.replay_epoch_sec,
         }

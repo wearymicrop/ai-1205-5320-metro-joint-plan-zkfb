@@ -55,7 +55,26 @@ def run_dispatch_workflow(
                 bulletins[hit.epoch_uid] = str(ep_row["raw_bulletin"])
 
     in_hit_uids = {h.step_uid for h in fetch_res.ranked_hits}
-    out_of_scope = [st for st in ledger.query_all_steps() if st["step_uid"] not in in_hit_uids]
+    all_steps = ledger.query_all_steps()
+    out_of_scope = [st for st in all_steps if st["step_uid"] not in in_hit_uids]
+
+    # Order-level joint-plan authorization is opt-in via explicit joint_plan_codes.
+    # A routine single-line follow-up keeps the original single-plan grounding path even
+    # if the dispatcher happens to hold multiple line authorizations.
+    joint_plan_codes = tuple(dict.fromkeys(item.joint_plan_codes))
+    joint_verdict = None
+    if len(joint_plan_codes) >= 2:
+        scope_rows = [
+            st for st in all_steps if str(st.get("plan_code", "")) in joint_plan_codes
+        ]
+        requirements = acl_svc.build_requirements(scope_rows)
+        relevant_requirements = tuple(
+            req for req in requirements if req.plan_code in joint_plan_codes
+        )
+        if len(relevant_requirements) >= 2:
+            joint_verdict = acl_svc.evaluate_joint_scope(
+                item.badge, relevant_requirements, item.query_epoch_sec
+            )
 
     order_sheet = synth_svc.synthesize(
         requests=list(item.proposed_actions),
@@ -63,6 +82,7 @@ def run_dispatch_workflow(
         authorized_line_mask=scope_tok.effective_line_mask,
         bulletins_by_epoch=bulletins,
         out_of_scope_steps=out_of_scope,
+        joint_scope_verdict=joint_verdict,
     )
 
     payload = {
@@ -75,6 +95,9 @@ def run_dispatch_workflow(
             "role_title": item.badge.role_title,
             "line_mask_int": item.badge.line_mask_int,
             "allowed_depots": list(item.badge.allowed_depots),
+            "override_mask_int": item.badge.override_mask_int,
+            "override_until_epoch": item.badge.override_until_epoch,
+            "joint_plan_codes": list(joint_plan_codes),
             "query_epoch_sec": item.query_epoch_sec,
             "limit": item.limit,
             "prior_turns": [
@@ -89,6 +112,14 @@ def run_dispatch_workflow(
                 }
                 for a in item.proposed_actions
             ],
+        },
+        "scope_snapshot": {
+            "dispatcher_badge": scope_tok.dispatcher_badge,
+            "effective_line_mask": scope_tok.effective_line_mask,
+            "effective_depots": list(scope_tok.effective_depots),
+            "scope_digest": scope_tok.scope_digest,
+            "override_expired": scope_tok.override_expired,
+            "query_epoch_sec": item.query_epoch_sec,
         },
         "parse_detail": parsed.as_dict(),
         "fetch_detail": fetch_res.as_dict(),
@@ -165,6 +196,10 @@ def compare_journal_at_epoch(
         role_title=str(req["role_title"]),
         line_mask_int=int(req["line_mask_int"]),
         allowed_depots=tuple(req["allowed_depots"]),
+        # Persist and restore the full credential so a replay at the original epoch
+        # reproduces the exact effective scope, including any temporary override.
+        override_mask_int=int(req.get("override_mask_int", 0)),
+        override_until_epoch=req.get("override_until_epoch"),
     )
 
     replayed = run_dispatch_workflow(
@@ -178,6 +213,7 @@ def compare_journal_at_epoch(
             proposed_actions=actions,
             prior_turns=prior,
             limit=int(req.get("limit", 5)),
+            joint_plan_codes=tuple(req.get("joint_plan_codes", ())),
         ),
         ledger=ledger,
         parser_svc=parser_svc,
@@ -196,13 +232,28 @@ def compare_journal_at_epoch(
     orig_cnt = int(orig_sheet["verified_count"])
     curr_cnt = int(new_sheet["verified_count"])
 
+    # Authorization scope drift: even when the own-line subset keeps the same status and
+    # count, an expired/revoked override changes the outstanding gap (e.g. temporary-only
+    # -> line mismatch). Surface it explicitly instead of hiding behind an equal status.
+    prior_gap_codes = tuple(
+        sorted(str(g.get("gap_code", "")) for g in orig_sheet.get("scope_gaps", []))
+    )
+    current_gap_codes = tuple(
+        sorted(str(g.get("gap_code", "")) for g in new_sheet.get("scope_gaps", []))
+    )
+    scope_drift = prior_gap_codes != current_gap_codes
+    sheet_drift = (orig_status != curr_status) or (orig_cnt != curr_cnt)
+
     return EpochReplayComparison(
         journal_uid=journal_uid,
         prior_status=orig_status,
         current_status=curr_status,
-        epoch_drift=(orig_status != curr_status) or (orig_cnt != curr_cnt),
+        epoch_drift=sheet_drift or scope_drift,
         prior_verified_count=orig_cnt,
         current_verified_count=curr_cnt,
         rejection_codes=codes,
         replay_epoch_sec=target_sec,
+        prior_scope_gap_codes=prior_gap_codes,
+        current_scope_gap_codes=current_gap_codes,
+        scope_drift=scope_drift,
     )

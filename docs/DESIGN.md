@@ -33,6 +33,8 @@
 | 极端得分数值溢出稳定性 | 极端对数几率 `±500` 直接计算 `exp`；直觉处理易导致：产生 `inf`/`nan` 或全零概率向量 | 最大值平移 `logsumexp_max_shift` 与 `temperature_softmax` 归一 | `src/metro_ops_rag/playbook_dual_fetch/dual_ranker.py:17` | `tests/test_playbook_dual_fetch.py::TestPlaybookDualFetch::test_logsumexp_and_softmax_extreme_logits` |
 | 空集与零正样本安全评测 | 全网检索 Top-K 后再按线路权限后置过滤；直觉处理易导致：他线高分步骤占满 Top-K 引发跨线泄露或本线空召回 | SQL 位掩码与车辆段门控在评分截断前完成前置过滤 | `src/metro_ops_rag/line_scope_acl_gate/bitmask_gate.py:91` | `tests/test_line_scope_acl_gate.py::TestLineScopeAclGate::test_prefilter_gate_blocks_out_of_scope_before_ranking` |
 | 多字节混排与偏移映射保真 | 全角数字、Emoji 与组合音标混排后公告引用偏移错位；直觉处理易导致：NFKC 规整后沿用新下标切片原串产生错行 | FSM 先在原串提取 `[char_begin, char_finish)` 再独立折叠原子词 | `src/metro_ops_rag/incident_turn_parse/slot_fsm.py:38` | `tests/test_incident_turn_parse.py::TestIncidentTurnParse::test_fsm_raw_span_alignment_under_fullwidth_and_combining_marks` |
+| 两线联合预案越权签发 | 检索门控按位与放行会让持单线临时授权的调度员签出他线联合步骤；直觉处理易导致：仅凭线路命中就整体下发越权处置单 | 联合作用域评估器区分永久授权与临时越权，临时位只用于检索不计入签发；按 `plan_code` 输出 `JOINT_LINE_TEMPORARY_ONLY` 等缺口，整体/部分/阻断三态签发 | `src/metro_ops_rag/line_scope_acl_gate/bitmask_gate.py:153` | `tests/test_joint_plan_signoff.py::TestJointPlanSignoff::test_temporary_line_override_does_not_release_joint_order` |
+| 授权到期/撤销后摘要失效与原时刻重放 | 临时授权到期后权限摘要若不刷新会继续返回越线候选，重放又可能丢失临时凭证导致无法复现；直觉处理易导致：旧缓存放行或历史单无法还原 | 半开区间到期重算 `effective_line_mask` 与 `scope_digest`，完整凭证（含 override）写入 WAL，默认重放按原时刻复现；缺口码漂移由 `scope_drift` 单独标记 | `src/metro_ops_rag/metro_qa_journal/journal_auditor.py:160` | `tests/test_joint_plan_signoff.py::TestJointPlanSignoff::test_replay_after_override_expiry_detects_scope_drift` |
 | 多路异构分数融合与位置纠偏 | BM25 与 64 维投影余弦尺度不一直接线性叠加；直觉处理易导致：词频打分掩盖语义相似度变化 | 双通道 RRF 倒数排名融合并以 `step_uid` 确定性平局决胜 | `src/metro_ops_rag/playbook_dual_fetch/dual_ranker.py:121` | `tests/test_playbook_dual_fetch.py::TestPlaybookDualFetch::test_dual_rrf_combines_bm25_and_semantic_projection` |
 | 单条与拼批推理结果一致性 | 批量查询或步骤列表乱序输入造成排序和概率漂移；直觉处理易导致：依赖输入列表顺序累积浮点误差 | 评分前按 `step_uid` 规范重排并保证单条与批量调用结果一致 | `src/metro_ops_rag/playbook_dual_fetch/dual_ranker.py:121` | `tests/test_playbook_dual_fetch.py::TestPlaybookDualFetch::test_batch_and_input_order_invariance` |
 | 版本与参数变更缓存自动失效 | 预案撤销换版或 RRF 超参调整后命中陈旧缓存；直觉处理易导致：继续返回已撤销步骤或旧权重排序 | 缓存键绑定 `SHA-256(scope_digest, manifest_digest, params_digest, ...)` 自动失效 | `src/metro_ops_rag/playbook_dual_fetch/dual_ranker.py:95` | `tests/test_playbook_dual_fetch.py::TestPlaybookDualFetch::test_cache_digest_invalidated_on_epoch_revoke_and_param_edit` |
@@ -42,6 +44,8 @@
 - 线路权限不变量：任意检索或合成处置单中的 `line_mask_int` 与调度员 `effective_line_mask` 按位与结果必不为 `0`，且车辆段集合交集非空。
 - 预案时效不变量：同一 `plan_code` 内任一时间点至多存在一份 `IN_FORCE` 预案；`SUPERSEDED`/`REVOKED` 预案禁止通过处置单合成核验。
 - 零幻觉引用不变量：每条获批动作均须附带 `[plan_code#Sxx]` 标记且通过公告原串 `[char_begin, char_finish)` 精确匹配。
+- 联合签发不变量：两线及车辆段均处于现行（永久）授权时处置单才整体签发（`JOINT_FULLY_SIGNED`）；单线临时授权不得凭线路命中放行联合步骤，仅可在本线步骤齐全时部分签发（`PARTIAL_SIGNED_WITH_GAPS`）并附 `scope_gaps`，无可执行子集则整单 `BLOCKED`。
+- 重放保真不变量：默认重放以持久化的完整凭证与原 `query_epoch_sec` 复现当时作用域；授权到期或撤销触发权限摘要失效与候选重算，缺口码集合变化经 `scope_drift` 暴露。
 
 ## 5. 运行边界与非目标范围
 
