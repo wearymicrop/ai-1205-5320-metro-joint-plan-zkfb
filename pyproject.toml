@@ -1,0 +1,13 @@
+[build-system]
+requires = []
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "metro_ops_rag"
+version = "0.2.0"
+description = "Urban metro emergency playbook conversational RAG with line-depot ACL bitmask and drill-epoch validity gating"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+metro-ops-rag = "metro_ops_rag.cli:entrypoint"

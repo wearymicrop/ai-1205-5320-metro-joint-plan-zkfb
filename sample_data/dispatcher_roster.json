@@ -1,0 +1,26 @@
+[
+  {
+    "dispatcher_badge": "DISP-OCC-001",
+    "role_title": "CHIEF_NETWORK_DISPATCHER",
+    "line_mask_int": 31,
+    "allowed_depots": ["DEPOT_NORTH", "DEPOT_EAST", "DEPOT_SOUTH", "DEPOT_WEST", "OCC_CENTRAL"]
+  },
+  {
+    "dispatcher_badge": "DISP-L1-104",
+    "role_title": "LINE1_TRAIN_DISPATCHER",
+    "line_mask_int": 1,
+    "allowed_depots": ["DEPOT_WEST", "OCC_CENTRAL"]
+  },
+  {
+    "dispatcher_badge": "DISP-L4-408",
+    "role_title": "LINE4_TRAIN_DISPATCHER",
+    "line_mask_int": 4,
+    "allowed_depots": ["DEPOT_NORTH", "OCC_CENTRAL"]
+  },
+  {
+    "dispatcher_badge": "DISP-L10-912",
+    "role_title": "LINE10_DEPOT_SUPERVISOR",
+    "line_mask_int": 16,
+    "allowed_depots": ["DEPOT_SOUTH"]
+  }
+]

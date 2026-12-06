@@ -1,0 +1,14 @@
+services:
+  metro-ops-rag:
+    build: .
+    ports:
+      - "${PORT:-18420}:8000"
+    environment:
+      PYTHONPATH: /srv/metro/src
+      METRO_WAL_DIR: /tmp/metro_ops_wal
+      METRO_POLICY_FILE: /srv/metro/configs/metro_policy.json
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz').read()"]
+      interval: 10s
+      timeout: 3s
+      retries: 3

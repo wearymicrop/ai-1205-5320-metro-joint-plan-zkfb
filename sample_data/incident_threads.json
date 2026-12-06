@@ -1,0 +1,43 @@
+[
+  {
+    "incident_thread": "INC-L1-20260710-03",
+    "dispatcher_badge": "DISP-L1-104",
+    "line_mask_int": 1,
+    "allowed_depots": ["DEPOT_WEST", "OCC_CENTRAL"],
+    "query_utc": "2026-07-10T14:20:00Z",
+    "turns": [
+      {
+        "turn_seq": 1,
+        "utterance": "1号线车次 T1042 在站点 STA-XJ-03 区间发生车载ATP失联超过35秒，故障码 FLT-CBTC-11，能否切NRM全速清客？",
+        "requested_steps": [
+          "区间列车车载ATP失联超过30秒时，严禁擅自切除ATP，必须经OCC行调核实进路后限速25km/h以RM模式运行至前方站清客。"
+        ]
+      },
+      {
+        "turn_seq": 2,
+        "utterance": "该车次后续上行客车如何防护，以及该故障何时能恢复CBTC？",
+        "requested_steps": [
+          "邻近折返站立即扣停后续上行客车并启用电话闭塞法。",
+          "轨旁ZC重启并完成位置初始化后，方可恢复CBTC连续控制。"
+        ]
+      }
+    ]
+  },
+  {
+    "incident_thread": "INC-L4-CROSS-BLOCK",
+    "dispatcher_badge": "DISP-L4-408",
+    "line_mask_int": 4,
+    "allowed_depots": ["DEPOT_NORTH", "OCC_CENTRAL"],
+    "query_utc": "2026-07-10T15:00:00Z",
+    "turns": [
+      {
+        "turn_seq": 1,
+        "utterance": "查询1号线CBTC失联限速25km/h以及4号线站外积水10cm防汛挡水板措施",
+        "requested_steps": [
+          "区间列车车载ATP失联超过30秒时，严禁擅自切除ATP，必须经OCC行调核实进路后限速25km/h以RM模式运行至前方站清客。",
+          "站外积水漫过出入口防淹警戒线10cm时，值班站长立即安装组合式防汛挡水板并关停电扶梯。"
+        ]
+      }
+    ]
+  }
+]

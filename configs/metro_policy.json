@@ -1,0 +1,28 @@
+{
+  "engine_tag": "metro-ops-rag-v2",
+  "rrf_smooth_k": 45,
+  "bm25_weight": 0.55,
+  "semantic_weight": 0.45,
+  "okapi_k1": 1.2,
+  "okapi_b": 0.7,
+  "calibration_tau": 0.72,
+  "min_step_entailment": 0.45,
+  "min_step_confidence": 0.08,
+  "default_limit": 5,
+  "lru_capacity": 192,
+  "line_bits": {
+    "LINE_01": 1,
+    "LINE_02": 2,
+    "LINE_04": 4,
+    "LINE_06": 8,
+    "LINE_10": 16,
+    "NETWORK_CTRL": 31
+  },
+  "depot_zones": [
+    "DEPOT_NORTH",
+    "DEPOT_EAST",
+    "DEPOT_SOUTH",
+    "DEPOT_WEST",
+    "OCC_CENTRAL"
+  ]
+}

@@ -1,0 +1,80 @@
+[
+  {
+    "epoch_uid": "EP-L1-SIGNAL-R1",
+    "plan_code": "EM-L1-CBTC",
+    "revision_tag": 1,
+    "supersedes_uid": null,
+    "validity_status": "SUPERSEDED",
+    "valid_since_utc": "2025-01-01T00:00:00Z",
+    "valid_until_utc": "2026-02-01T00:00:00Z",
+    "line_mask_int": 1,
+    "depot_codes": ["DEPOT_WEST", "OCC_CENTRAL"],
+    "headline": "1号线CBTC轨旁信号失联降级RM模式行车处置预案(旧版)",
+    "raw_bulletin": "[S1] 区间列车车载ATP失联超过60秒时，允许司机不经OCC授权直接转入NRM非限制人工驾驶模式全速清客。\n[S2] 后续列车保持站间闭塞间隔运行。"
+  },
+  {
+    "epoch_uid": "EP-L1-SIGNAL-R2",
+    "plan_code": "EM-L1-CBTC",
+    "revision_tag": 2,
+    "supersedes_uid": "EP-L1-SIGNAL-R1",
+    "validity_status": "IN_FORCE",
+    "valid_since_utc": "2026-02-01T00:00:00Z",
+    "valid_until_utc": null,
+    "line_mask_int": 1,
+    "depot_codes": ["DEPOT_WEST", "OCC_CENTRAL"],
+    "headline": "1号线CBTC轨旁信号失联降级RM模式行车处置预案(现行版)",
+    "raw_bulletin": "[S1] 区间列车车载ATP失联超过30秒时，严禁擅自切除ATP，必须经OCC行调核实进路后限速25km/h以RM模式运行至前方站清客。\n[S2] 邻近折返站立即扣停后续上行客车并启用电话闭塞法。\n[S3] 轨旁ZC重启并完成位置初始化后，方可恢复CBTC连续控制。"
+  },
+  {
+    "epoch_uid": "EP-L2-TUNNEL-R1",
+    "plan_code": "EM-L2-VENT",
+    "revision_tag": 1,
+    "supersedes_uid": null,
+    "validity_status": "REVOKED",
+    "valid_since_utc": "2024-07-01T00:00:00Z",
+    "valid_until_utc": "2026-01-01T00:00:00Z",
+    "line_mask_int": 2,
+    "depot_codes": ["DEPOT_EAST", "OCC_CENTRAL"],
+    "headline": "2号线隧道区间排烟风机逆转应急联动规程(作废版)",
+    "raw_bulletin": "[S1] 列车中部着火迫停区间时默认向车头方向开启送风排烟。"
+  },
+  {
+    "epoch_uid": "EP-L2-TUNNEL-R2",
+    "plan_code": "EM-L2-VENT",
+    "revision_tag": 2,
+    "supersedes_uid": "EP-L2-TUNNEL-R1",
+    "validity_status": "IN_FORCE",
+    "valid_since_utc": "2026-01-01T00:00:00Z",
+    "valid_until_utc": null,
+    "line_mask_int": 2,
+    "depot_codes": ["DEPOT_EAST", "OCC_CENTRAL"],
+    "headline": "2号线隧道区间火灾通风排烟与接触网断电规程(现行版)",
+    "raw_bulletin": "[S1] 列车迫停隧道发生火警时，环调必须按乘客疏散逆风原则启动区间风机，迎面风速控制在2.0m/s以上。\n[S2] 电调同步切断事故区段1500V接触网供电并合上接地开关。\n[S3] 车站端门解锁前须确认轨行区无对向救援列车接近。"
+  },
+  {
+    "epoch_uid": "EP-L4-FLOOD-R1",
+    "plan_code": "EM-L4-FLOOD",
+    "revision_tag": 1,
+    "supersedes_uid": null,
+    "validity_status": "IN_FORCE",
+    "valid_since_utc": "2025-06-01T00:00:00Z",
+    "valid_until_utc": null,
+    "line_mask_int": 4,
+    "depot_codes": ["DEPOT_NORTH", "OCC_CENTRAL"],
+    "headline": "4号线地下站防汛挡水板封堵与区段停运预案",
+    "raw_bulletin": "[S1] 站外积水漫过出入口防淹警戒线10cm时，值班站长立即安装组合式防汛挡水板并关停电扶梯。\n[S2] 泵房高水位报警持续3分钟未能排空时，OCC行调组织上下行列车在邻近换乘站清客折返。"
+  },
+  {
+    "epoch_uid": "EP-L10-TRAC-R1",
+    "plan_code": "EM-L10-TRAC",
+    "revision_tag": 1,
+    "supersedes_uid": null,
+    "validity_status": "IN_FORCE",
+    "valid_since_utc": "2025-08-01T00:00:00Z",
+    "valid_until_utc": null,
+    "line_mask_int": 16,
+    "depot_codes": ["DEPOT_SOUTH", "OCC_CENTRAL"],
+    "headline": "10号线正线列车牵引逆变器双弓失电救援连挂预案",
+    "raw_bulletin": "[S1] 列车主风缸压力低于580kPa且双弓失电时，司机施加停放制动并向OCC申请救援列车连挂。\n[S2] 救援车在距故障车15米处一度停车，限速3km/h完成机械钩缓连挂。"
+  }
+]
